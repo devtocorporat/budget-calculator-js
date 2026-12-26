@@ -72,11 +72,25 @@ describe("budget-calculator-js", () => {
         { category: "Utilities", amount: 120 },
         { category: "", amount: 15 },
       ];
-      assert.deepEqual(groupExpensesByCategory(expenses), {
-        food: 60,
-        utilities: 120,
-        uncategorized: 15,
-      });
+      assert.deepEqual(
+        groupExpensesByCategory(expenses),
+        Object.assign(Object.create(null), {
+          food: 60,
+          utilities: 120,
+          uncategorized: 15,
+        })
+      );
+    });
+
+    it("handles Object.prototype key names safely", () => {
+      const expenses = [
+        { category: "constructor", amount: 25 },
+        { category: "__proto__", amount: 10 },
+      ];
+      const grouped = groupExpensesByCategory(expenses);
+      assert.equal(Object.getPrototypeOf(grouped), null);
+      assert.equal(grouped.constructor, 25);
+      assert.equal(grouped["__proto__"], 10);
     });
   });
 
@@ -153,6 +167,19 @@ describe("budget-calculator-js", () => {
       });
     });
 
+    it("avoids adding an extra month due to floating-point division drift", () => {
+      assert.deepEqual(projectSavingsGoal(0, 0.01, 0.07), {
+        monthsNeeded: 7,
+        targetReached: true,
+        finalProjectedAmount: 0.07,
+      });
+      assert.deepEqual(projectSavingsGoal(0, 0.01, 0.071), {
+        monthsNeeded: 8,
+        targetReached: true,
+        finalProjectedAmount: 0.08,
+      });
+    });
+
     it("throws on invalid or negative savings parameters", () => {
       assert.throws(() => projectSavingsGoal(-100, 100, 1000), RangeError);
       assert.throws(() => projectSavingsGoal(100, NaN, 1000), TypeError);
@@ -194,6 +221,48 @@ describe("budget-calculator-js", () => {
           overBudget: false,
         },
       ]);
+    });
+
+    it("normalizes blank limit keys to uncategorized and ignores inherited prototype keys", () => {
+      assert.deepEqual(
+        evaluateCategoryBudgets([{ category: " ", amount: 25 }], { " ": 10 }),
+        [
+          {
+            category: "uncategorized",
+            spent: 25,
+            limit: 10,
+            remaining: -15,
+            overBudget: true,
+          },
+        ]
+      );
+
+      assert.deepEqual(evaluateCategoryBudgets([], { constructor: 100 }), [
+        {
+          category: "constructor",
+          spent: 0,
+          limit: 100,
+          remaining: 100,
+          overBudget: false,
+        },
+      ]);
+    });
+
+    it("compares spending consistently against rounded currency limits", () => {
+      assert.deepEqual(
+        evaluateCategoryBudgets([{ category: "food", amount: 0.01 }], {
+          food: 0.009,
+        }),
+        [
+          {
+            category: "food",
+            spent: 0.01,
+            limit: 0.01,
+            remaining: 0,
+            overBudget: false,
+          },
+        ]
+      );
     });
 
     it("throws on invalid categoryLimits inputs", () => {
