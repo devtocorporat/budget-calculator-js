@@ -14,6 +14,8 @@ A lightweight, zero-dependency Node.js library for personal budget calculations,
 const {
   calculateNetBalance,
   groupExpensesByCategory,
+  evaluateCategoryBudgets,
+  projectSavingsGoal,
   formatCurrency,
 } = require("./calculator");
 
@@ -32,6 +34,14 @@ const summary = calculateNetBalance(incomes, expenses);
 console.log("Net Balance:", formatCurrency(summary.netBalance));
 console.log("Savings Rate:", `${summary.savingsRate}% (${summary.status})`);
 console.log("By Category:", groupExpensesByCategory(expenses));
+console.log(
+  "Budget Status:",
+  evaluateCategoryBudgets(expenses, { rent: 1500, groceries: 400 })
+);
+console.log(
+  "Savings Projection:",
+  projectSavingsGoal(2500, 750, 10000)
+);
 ```
 
 ## API Reference
@@ -41,6 +51,8 @@ console.log("By Category:", groupExpensesByCategory(expenses));
 - `groupExpensesByCategory(expenses)` — Aggregates expense totals by normalized category name.
 - `calculateNetBalance(incomes, expenses)` — Returns `{ totalIncome, totalExpenses, netBalance, savingsRate, status }`.
 - `formatCurrency(amount, currency = "USD", locale = "en-US")` — Formats a numeric value as localized currency.
+- `projectSavingsGoal(currentSavings, monthlyContribution, targetAmount)` — Estimates months needed to reach a savings target.
+- `evaluateCategoryBudgets(expenses, categoryLimits)` — Compares grouped category spending against configured monthly limits.
 
 ## Running Tests
 
