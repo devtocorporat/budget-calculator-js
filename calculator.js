@@ -67,6 +67,19 @@ function calculateTotalExpenses(expenses) {
 }
 
 /**
+ * Normalizes a category name by trimming whitespace and lowercasing,
+ * falling back to "uncategorized" for blank or non-string values.
+ *
+ * @param {unknown} category
+ * @returns {string}
+ */
+function normalizeCategory(category) {
+  return typeof category === "string" && category.trim().length > 0
+    ? category.trim().toLowerCase()
+    : "uncategorized";
+}
+
+/**
  * Groups expenses by normalized category name and sums each category's total.
  *
  * @param {Array<{ category: string, amount: number }>} expenses
@@ -77,13 +90,10 @@ function groupExpensesByCategory(expenses) {
     throw new TypeError("expenses must be an array");
   }
 
-  const totals = {};
+  const totals = Object.create(null);
   for (const item of expenses) {
     validateEntryAmount(item, "Expense");
-    const category =
-      typeof item.category === "string" && item.category.trim().length > 0
-        ? item.category.trim().toLowerCase()
-        : "uncategorized";
+    const category = normalizeCategory(item.category);
     totals[category] = roundCurrency((totals[category] || 0) + item.amount);
   }
   return totals;
@@ -188,7 +198,14 @@ function projectSavingsGoal(currentSavings, monthlyContribution, targetAmount) {
   }
 
   const remaining = targetAmount - currentSavings;
-  const monthsNeeded = Math.ceil(remaining / monthlyContribution);
+  const rawMonths = remaining / monthlyContribution;
+  const floorMonths = Math.floor(rawMonths);
+  const tolerance = 1e-12 * Math.max(1, targetAmount);
+  const monthsNeeded =
+    floorMonths >= 1 &&
+    currentSavings + floorMonths * monthlyContribution >= targetAmount - tolerance
+      ? floorMonths
+      : Math.ceil(rawMonths);
   const finalProjectedAmount = roundCurrency(
     currentSavings + monthsNeeded * monthlyContribution
   );
@@ -225,16 +242,17 @@ function evaluateCategoryBudgets(expenses, categoryLimits) {
     if (typeof limit !== "number" || !Number.isFinite(limit) || limit < 0) {
       throw new RangeError(`Budget limit for "${rawCategory}" must be a non-negative finite number`);
     }
-    const category = rawCategory.trim().toLowerCase();
+    const category = normalizeCategory(rawCategory);
     const spent = grouped[category] || 0;
-    const remaining = roundCurrency(limit - spent);
+    const normalizedLimit = roundCurrency(limit);
+    const remaining = roundCurrency(normalizedLimit - spent);
 
     results.push({
       category,
       spent,
-      limit: roundCurrency(limit),
+      limit: normalizedLimit,
       remaining,
-      overBudget: spent > limit,
+      overBudget: spent > normalizedLimit,
     });
   }
 
