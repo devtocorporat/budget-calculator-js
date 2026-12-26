@@ -8,6 +8,8 @@ const {
   groupExpensesByCategory,
   calculateNetBalance,
   formatCurrency,
+  projectSavingsGoal,
+  evaluateCategoryBudgets,
 } = require("./calculator");
 
 describe("budget-calculator-js", () => {
@@ -123,6 +125,80 @@ describe("budget-calculator-js", () => {
 
     it("throws when amount is not finite", () => {
       assert.throws(() => formatCurrency(Infinity), TypeError);
+    });
+  });
+
+  describe("projectSavingsGoal", () => {
+    it("calculates months needed to reach a savings goal", () => {
+      assert.deepEqual(projectSavingsGoal(2500, 750, 10000), {
+        monthsNeeded: 10,
+        targetReached: true,
+        finalProjectedAmount: 10000,
+      });
+    });
+
+    it("returns 0 months when target is already met", () => {
+      assert.deepEqual(projectSavingsGoal(5000, 200, 4000), {
+        monthsNeeded: 0,
+        targetReached: true,
+        finalProjectedAmount: 5000,
+      });
+    });
+
+    it("returns unreachable result when monthly contribution is not positive", () => {
+      assert.deepEqual(projectSavingsGoal(1000, 0, 5000), {
+        monthsNeeded: Infinity,
+        targetReached: false,
+        finalProjectedAmount: 1000,
+      });
+    });
+
+    it("throws on invalid or negative savings parameters", () => {
+      assert.throws(() => projectSavingsGoal(-100, 100, 1000), RangeError);
+      assert.throws(() => projectSavingsGoal(100, NaN, 1000), TypeError);
+    });
+  });
+
+  describe("evaluateCategoryBudgets", () => {
+    it("evaluates under-budget and over-budget categories", () => {
+      const expenses = [
+        { category: "Rent", amount: 1450 },
+        { category: "Groceries", amount: 420.5 },
+      ];
+      const evaluation = evaluateCategoryBudgets(expenses, {
+        Rent: 1500,
+        Groceries: 400,
+        Entertainment: 100,
+      });
+
+      assert.deepEqual(evaluation, [
+        {
+          category: "rent",
+          spent: 1450,
+          limit: 1500,
+          remaining: 50,
+          overBudget: false,
+        },
+        {
+          category: "groceries",
+          spent: 420.5,
+          limit: 400,
+          remaining: -20.5,
+          overBudget: true,
+        },
+        {
+          category: "entertainment",
+          spent: 0,
+          limit: 100,
+          remaining: 100,
+          overBudget: false,
+        },
+      ]);
+    });
+
+    it("throws on invalid categoryLimits inputs", () => {
+      assert.throws(() => evaluateCategoryBudgets([], null), TypeError);
+      assert.throws(() => evaluateCategoryBudgets([], { food: -50 }), RangeError);
     });
   });
 });
