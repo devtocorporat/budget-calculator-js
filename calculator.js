@@ -144,6 +144,103 @@ function formatCurrency(amount, currency = "USD", locale = "en-US") {
   }).format(amount);
 }
 
+/**
+ * Projects how many months are required to reach a savings target.
+ *
+ * @param {number} currentSavings
+ * @param {number} monthlyContribution
+ * @param {number} targetAmount
+ * @returns {{
+ *   monthsNeeded: number,
+ *   targetReached: boolean,
+ *   finalProjectedAmount: number
+ * }}
+ */
+function projectSavingsGoal(currentSavings, monthlyContribution, targetAmount) {
+  if (
+    typeof currentSavings !== "number" ||
+    !Number.isFinite(currentSavings) ||
+    typeof monthlyContribution !== "number" ||
+    !Number.isFinite(monthlyContribution) ||
+    typeof targetAmount !== "number" ||
+    !Number.isFinite(targetAmount)
+  ) {
+    throw new TypeError("Savings parameters must be finite numbers");
+  }
+  if (currentSavings < 0 || targetAmount < 0) {
+    throw new RangeError("Savings amounts cannot be negative");
+  }
+
+  if (currentSavings >= targetAmount) {
+    return {
+      monthsNeeded: 0,
+      targetReached: true,
+      finalProjectedAmount: roundCurrency(currentSavings),
+    };
+  }
+
+  if (monthlyContribution <= 0) {
+    return {
+      monthsNeeded: Infinity,
+      targetReached: false,
+      finalProjectedAmount: roundCurrency(currentSavings),
+    };
+  }
+
+  const remaining = targetAmount - currentSavings;
+  const monthsNeeded = Math.ceil(remaining / monthlyContribution);
+  const finalProjectedAmount = roundCurrency(
+    currentSavings + monthsNeeded * monthlyContribution
+  );
+
+  return {
+    monthsNeeded,
+    targetReached: true,
+    finalProjectedAmount,
+  };
+}
+
+/**
+ * Evaluates actual category spending against configured monthly budget limits.
+ *
+ * @param {Array<{ category: string, amount: number }>} expenses
+ * @param {Record<string, number>} categoryLimits
+ * @returns {Array<{
+ *   category: string,
+ *   spent: number,
+ *   limit: number,
+ *   remaining: number,
+ *   overBudget: boolean
+ * }>}
+ */
+function evaluateCategoryBudgets(expenses, categoryLimits) {
+  if (!categoryLimits || typeof categoryLimits !== "object" || Array.isArray(categoryLimits)) {
+    throw new TypeError("categoryLimits must be a plain object");
+  }
+
+  const grouped = groupExpensesByCategory(expenses);
+  const results = [];
+
+  for (const [rawCategory, limit] of Object.entries(categoryLimits)) {
+    if (typeof limit !== "number" || !Number.isFinite(limit) || limit < 0) {
+      throw new RangeError(`Budget limit for "${rawCategory}" must be a non-negative finite number`);
+    }
+    const category = rawCategory.trim().toLowerCase();
+    const spent = grouped[category] || 0;
+    const remaining = roundCurrency(limit - spent);
+
+    results.push({
+      category,
+      spent,
+      limit: roundCurrency(limit),
+      remaining,
+      overBudget: spent > limit,
+    });
+  }
+
+  return results;
+}
+
 module.exports = {
   roundCurrency,
   calculateTotalIncome,
@@ -151,4 +248,6 @@ module.exports = {
   groupExpensesByCategory,
   calculateNetBalance,
   formatCurrency,
+  projectSavingsGoal,
+  evaluateCategoryBudgets,
 };
